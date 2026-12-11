@@ -3,6 +3,7 @@ package model.dao;
 import java.math.BigDecimal;
 import java.sql.Connection;
 import java.sql.Date;
+import java.sql.DriverManager;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -11,13 +12,15 @@ import java.util.List;
 import model.bean.Booking;
 import model.bean.Room;
 import model.bean.User;
-import model.util.Database;
 import model.util.PasswordUtil;
 
 public class HotelDAO {
+    private static final String DEFAULT_DB_URL =
+            "jdbc:mysql://localhost:3306/hotel_management?useUnicode=true&characterEncoding=UTF-8&serverTimezone=UTC";
+
     public User authenticate(String username, String password) {
         String sql = "SELECT id, username, password_hash, full_name, email, phone, role FROM users WHERE username = ?";
-        try (Connection connection = Database.getConnection();
+        try (Connection connection = getConnection();
              PreparedStatement statement = connection.prepareStatement(sql)) {
             statement.setString(1, username);
             try (ResultSet result = statement.executeQuery()) {
@@ -35,7 +38,7 @@ public class HotelDAO {
         phone = canonicalPhone(phone);
         if (phoneExists(phone, 0)) { return false; }
         String sql = "INSERT INTO users (username, password_hash, full_name, email, phone, role) VALUES (?, ?, ?, ?, ?, 'user')";
-        try (Connection connection = Database.getConnection();
+        try (Connection connection = getConnection();
              PreparedStatement statement = connection.prepareStatement(sql)) {
             statement.setString(1, username);
             statement.setString(2, PasswordUtil.hash(password));
@@ -50,7 +53,7 @@ public class HotelDAO {
     }
 
     public boolean usernameExists(String username) {
-        try (Connection connection = Database.getConnection();
+        try (Connection connection = getConnection();
              PreparedStatement statement = connection.prepareStatement("SELECT 1 FROM users WHERE username = ?")) {
             statement.setString(1, username);
             try (ResultSet result = statement.executeQuery()) { return result.next(); }
@@ -62,7 +65,7 @@ public class HotelDAO {
 
     public boolean phoneExists(String phone, int excludingUserId) {
         String sql = "SELECT 1 FROM users WHERE phone = ? AND id <> ? LIMIT 1";
-        try (Connection connection = Database.getConnection();
+        try (Connection connection = getConnection();
              PreparedStatement statement = connection.prepareStatement(sql)) {
             statement.setString(1, canonicalPhone(phone));
             statement.setInt(2, excludingUserId);
@@ -75,7 +78,7 @@ public class HotelDAO {
 
     public User findUser(int id) {
         String sql = "SELECT id, username, full_name, email, phone, role FROM users WHERE id = ?";
-        try (Connection connection = Database.getConnection(); PreparedStatement statement = connection.prepareStatement(sql)) {
+        try (Connection connection = getConnection(); PreparedStatement statement = connection.prepareStatement(sql)) {
             statement.setInt(1, id);
             try (ResultSet result = statement.executeQuery()) { return result.next() ? userFrom(result) : null; }
         } catch (SQLException e) { e.printStackTrace(); return null; }
@@ -86,7 +89,7 @@ public class HotelDAO {
         String sql = "SELECT id, username, full_name, email, phone, role FROM users"
                 + " WHERE (? = '' OR username LIKE ? OR full_name LIKE ? OR email LIKE ?) ORDER BY username";
         String value = keyword == null ? "" : keyword.trim();
-        try (Connection connection = Database.getConnection(); PreparedStatement statement = connection.prepareStatement(sql)) {
+        try (Connection connection = getConnection(); PreparedStatement statement = connection.prepareStatement(sql)) {
             statement.setString(1, value);
             statement.setString(2, "%" + value + "%");
             statement.setString(3, "%" + value + "%");
@@ -102,7 +105,7 @@ public class HotelDAO {
         phone = canonicalPhone(phone);
         if (phoneExists(phone, id)) { return false; }
         String sql = "UPDATE users SET full_name = ?, email = ?, phone = ? WHERE id = ?";
-        try (Connection connection = Database.getConnection(); PreparedStatement statement = connection.prepareStatement(sql)) {
+        try (Connection connection = getConnection(); PreparedStatement statement = connection.prepareStatement(sql)) {
             statement.setString(1, fullName);
             statement.setString(2, email);
             statement.setString(3, phone);
@@ -112,7 +115,7 @@ public class HotelDAO {
     }
 
     public boolean changePassword(int id, String currentPassword, String newPassword) {
-        try (Connection connection = Database.getConnection()) {
+        try (Connection connection = getConnection()) {
             connection.setAutoCommit(false);
             try {
                 String storedHash;
@@ -162,7 +165,7 @@ public class HotelDAO {
             } else {
                 sql = "UPDATE users SET username = ?, full_name = ?, email = ?, phone = ?, role = ? WHERE id = ?";
             }
-            try (Connection connection = Database.getConnection(); PreparedStatement statement = connection.prepareStatement(sql)) {
+            try (Connection connection = getConnection(); PreparedStatement statement = connection.prepareStatement(sql)) {
                 int index = 1;
                 statement.setString(index++, username);
                 if (insert || changePassword) { statement.setString(index++, PasswordUtil.hash(password)); }
@@ -177,7 +180,7 @@ public class HotelDAO {
     }
 
     public boolean deleteUser(int id) {
-        try (Connection connection = Database.getConnection()) {
+        try (Connection connection = getConnection()) {
             connection.setAutoCommit(false);
             try (PreparedStatement deleteBookings = connection.prepareStatement("DELETE FROM bookings WHERE user_id = ?")) {
                 deleteBookings.setInt(1, id);
@@ -203,7 +206,7 @@ public class HotelDAO {
                 + " (SELECT 1 FROM bookings b WHERE b.room_id = rooms.id"
                 + " AND b.status IN ('PENDING','CONFIRMED') AND b.check_in <= CURRENT_DATE AND b.check_out > CURRENT_DATE)")
             + " ORDER BY price_per_night, id";
-        try (Connection connection = Database.getConnection();
+        try (Connection connection = getConnection();
              PreparedStatement statement = connection.prepareStatement(sql)) {
             String value = keyword == null ? "" : keyword.trim();
             statement.setString(1, value);
@@ -220,7 +223,7 @@ public class HotelDAO {
     }
 
     public Room findRoom(int id) {
-        try (Connection connection = Database.getConnection();
+        try (Connection connection = getConnection();
              PreparedStatement statement = connection.prepareStatement("SELECT id, name, type, capacity, price_per_night, description, status FROM rooms WHERE id = ?")) {
             statement.setInt(1, id);
             try (ResultSet result = statement.executeQuery()) { return result.next() ? roomFrom(result) : null; }
@@ -236,7 +239,7 @@ public class HotelDAO {
         String sql = insert
                 ? "INSERT INTO rooms (name, type, capacity, price_per_night, description, status) VALUES (?, ?, ?, ?, ?, ?)"
                 : "UPDATE rooms SET name = ?, type = ?, capacity = ?, price_per_night = ?, description = ?, status = ? WHERE id = ?";
-        try (Connection connection = Database.getConnection(); PreparedStatement statement = connection.prepareStatement(sql)) {
+        try (Connection connection = getConnection(); PreparedStatement statement = connection.prepareStatement(sql)) {
             bindRoom(statement, name, type, capacity, price, description, status);
             if (!insert) { statement.setInt(7, id); }
             return statement.executeUpdate() == 1;
@@ -247,7 +250,7 @@ public class HotelDAO {
     }
 
     public boolean deleteRoom(int id) {
-        try (Connection connection = Database.getConnection();
+        try (Connection connection = getConnection();
              PreparedStatement statement = connection.prepareStatement("DELETE FROM rooms WHERE id = ?")) {
             statement.setInt(1, id);
             return statement.executeUpdate() == 1;
@@ -260,7 +263,7 @@ public class HotelDAO {
     public boolean createBooking(int userId, int roomId, Date checkIn, Date checkOut) {
         String overlapSql = "SELECT id FROM bookings WHERE room_id = ? AND status IN ('PENDING','CONFIRMED')"
                 + " AND check_in < ? AND check_out > ? LIMIT 1";
-        try (Connection connection = Database.getConnection()) {
+        try (Connection connection = getConnection()) {
             connection.setAutoCommit(false);
             try {
                 try (PreparedStatement lock = connection.prepareStatement("SELECT price_per_night, status FROM rooms WHERE id = ? FOR UPDATE")) {
@@ -308,7 +311,7 @@ public class HotelDAO {
         String sql = "SELECT b.*, r.name AS room_name, u.full_name AS account_name FROM bookings b"
                 + " JOIN rooms r ON r.id = b.room_id JOIN users u ON u.id = b.user_id"
                 + (all ? "" : " WHERE b.user_id = ?") + " ORDER BY b.created_at DESC";
-        try (Connection connection = Database.getConnection(); PreparedStatement statement = connection.prepareStatement(sql)) {
+        try (Connection connection = getConnection(); PreparedStatement statement = connection.prepareStatement(sql)) {
             if (!all) { statement.setInt(1, userId); }
             try (ResultSet result = statement.executeQuery()) {
                 while (result.next()) {
@@ -324,11 +327,30 @@ public class HotelDAO {
     public boolean cancelBooking(int bookingId, int userId, boolean admin) {
         String sql = "UPDATE bookings SET status = 'CANCELLED' WHERE id = ? AND status IN ('PENDING','CONFIRMED')"
             + (admin ? "" : " AND user_id = ?") + " AND check_in >= CURRENT_DATE";
-        try (Connection connection = Database.getConnection(); PreparedStatement statement = connection.prepareStatement(sql)) {
+        try (Connection connection = getConnection(); PreparedStatement statement = connection.prepareStatement(sql)) {
             statement.setInt(1, bookingId);
             if (!admin) { statement.setInt(2, userId); }
             return statement.executeUpdate() == 1;
         } catch (SQLException e) { e.printStackTrace(); return false; }
+    }
+
+    private Connection getConnection() throws SQLException {
+        try {
+            Class.forName("com.mysql.jdbc.Driver");
+        } catch (ClassNotFoundException e) {
+            throw new SQLException("MySQL Connector/J is missing from WEB-INF/lib", e);
+        }
+
+        String url = setting("HOTEL_DB_URL", DEFAULT_DB_URL);
+        String username = setting("HOTEL_DB_USER", "root");
+        String password = setting("HOTEL_DB_PASSWORD", "");
+        Connection con = DriverManager.getConnection(url, username, password);
+        return con;
+    }
+
+    private String setting(String name, String fallback) {
+        String value = System.getenv(name);
+        return value == null || value.trim().isEmpty() ? fallback : value;
     }
 
     private static User userFrom(ResultSet result) throws SQLException {

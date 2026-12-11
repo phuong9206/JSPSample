@@ -25,9 +25,10 @@
                         <% if (rooms==null || rooms.isEmpty()) { %>
                             <p>Không tìm thấy phòng phù hợp.</p>
                             <% } else { %>
-                                <table border="1">
+                                <table>
                                     <thead>
                                         <tr>
+                                            <th>Ảnh</th>
                                             <th>Tên phòng</th>
                                             <th>Loại</th>
                                             <th>Sức chứa</th>
@@ -41,6 +42,9 @@
                                         <% for (Room room : rooms) { %>
                                             <% if (adminView) { %>
                                                 <tr>
+                                                    <td>
+                                                        <img class="room-thumb" src="<%= (room.getId() % 2 == 0) ? "https://images.unsplash.com/photo-1590490360182-c33d57733427?auto=format&fit=crop&w=400&q=80" : "https://images.unsplash.com/photo-1611892440504-42a792e24d32?auto=format&fit=crop&w=400&q=80" %>" alt="<%= model.util.Html.escape(room.getName()) %>">
+                                                    </td>
                                                     <td>
                                                         <%= model.util.Html.escape(room.getName()) %>
                                                     </td>
@@ -65,6 +69,9 @@
                                                 </tr>
                                                 <% } else { %>
                                                     <tr>
+                                                        <td>
+                                                            <img class="room-thumb" src="<%= (room.getId() % 2 == 0) ? "https://images.unsplash.com/photo-1590490360182-c33d57733427?auto=format&fit=crop&w=400&q=80" : "https://images.unsplash.com/photo-1611892440504-42a792e24d32?auto=format&fit=crop&w=400&q=80" %>" alt="<%= model.util.Html.escape(room.getName()) %>">
+                                                        </td>
                                                         <td>
                                                             <%= model.util.Html.escape(room.getName()) %>
                                                         </td>

@@ -47,21 +47,29 @@
                         text-decoration: underline;
                     }
                 </style>
+                <link rel="stylesheet" href="styles.css">
                 <title>Mộc An Hotel</title>
             </head>
 
             <body>
-                <h1>Mộc An Hotel</h1>
+                <div class="page-container">
+                    <div class="hero-banner">
+                        <div>
+                            <h1>Mộc An Hotel</h1>
+                            <p>Không gian nghỉ dưỡng yên bình giữa thiên nhiên</p>
+                        </div>
+                        <img src="https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=600&q=80" alt="Mộc An Hotel">
+                    </div>
                 <% if (currentUser==null) { %>
                     <p>Xin chào khách. Chọn chức năng:</p>
-                    <ol>
+                    <ol class="nav-grid">
                         <li><a href="rooms">Tìm phòng</a></li>
                         <li><a href="register">Đăng ký</a></li>
                         <li><a href="login">Đăng nhập</a></li>
                     </ol>
                     <% } else { %>
                         <p>Xin chào, <%= model.util.Html.escape(currentUser.getFullName()) %>.</p>
-                        <ol>
+                        <ol class="nav-grid">
                             <li><a href="rooms">Tìm phòng</a></li>
                             <li><a href="profile">Thông tin cá nhân</a></li>
                             <% if ("admin".equals(currentUser.getRole())) { %>
@@ -77,6 +85,7 @@
                             <button type="submit" class="link-button">Thoát</button>
                         </form>
                         <% } %>
+                </div>
             </body>
 
             </html>
